@@ -1,0 +1,83 @@
+{
+  "database_name": "enterprise_saas",
+  "engine": "duckdb",
+  "business_glossary": {
+    "MRR": "Monthly Recurring Revenue from the subscriptions table (mrr column).",
+    "Gross Margin": "Total revenue minus cost of goods/infrastructure, represented as gross_margin in invoices table.",
+    "Margin Percentage": "gross_margin / amount * 100 in invoices table (margin_pct column).",
+    "Churned Organization": "An organization with status = 'churned' or subscription with non-null canceled_at.",
+    "Active Organization": "An organization with status = 'active'.",
+    "Failed Payment": "An invoice with payment_status = 'failed'.",
+    "Critical Ticket": "A support ticket with priority = 'P0' or 'P1'."
+  },
+  "tables": [
+    {
+      "table_name": "organizations",
+      "description": "Stores company/client accounts subscribed to the SaaS platform.",
+      "columns": [
+        {"name": "org_id", "type": "VARCHAR", "description": "Unique organization ID (primary key, e.g. ORG-0001)"},
+        {"name": "org_name", "type": "VARCHAR", "description": "Company name"},
+        {"name": "plan_tier", "type": "VARCHAR", "description": "Subscription tier: 'Enterprise', 'Mid-Market', 'Startup', 'Free'"},
+        {"name": "region", "type": "VARCHAR", "description": "Geographical region: 'North America', 'Europe', 'Asia-Pacific', 'Latin America'"},
+        {"name": "industry", "type": "VARCHAR", "description": "Industry vertical: 'FinTech', 'HealthTech', 'E-Commerce', 'DevTools'"},
+        {"name": "created_at", "type": "TIMESTAMP", "description": "Account signup timestamp"},
+        {"name": "status", "type": "VARCHAR", "description": "Account status: 'active', 'churned', 'trial'"}
+      ]
+    },
+    {
+      "table_name": "users",
+      "description": "Individual users belonging to organizations.",
+      "columns": [
+        {"name": "user_id", "type": "VARCHAR", "description": "Unique user ID (primary key, e.g. USR-00001)"},
+        {"name": "org_id", "type": "VARCHAR", "description": "Foreign key to organizations.org_id"},
+        {"name": "email", "type": "VARCHAR", "description": "User email address"},
+        {"name": "role", "type": "VARCHAR", "description": "User role: 'admin', 'analyst', 'viewer'"},
+        {"name": "is_active", "type": "BOOLEAN", "description": "Whether the user logged in recently"},
+        {"name": "created_at", "type": "TIMESTAMP", "description": "Account creation timestamp"}
+      ]
+    },
+    {
+      "table_name": "subscriptions",
+      "description": "Active and historical recurring billing subscriptions.",
+      "columns": [
+        {"name": "sub_id", "type": "VARCHAR", "description": "Unique subscription ID (primary key, e.g. SUB-0001)"},
+        {"name": "org_id", "type": "VARCHAR", "description": "Foreign key to organizations.org_id"},
+        {"name": "mrr", "type": "DOUBLE", "description": "Monthly recurring revenue amount in USD"},
+        {"name": "billing_cycle", "type": "VARCHAR", "description": "Billing frequency: 'monthly' or 'annual'"},
+        {"name": "started_at", "type": "TIMESTAMP", "description": "Subscription start timestamp"},
+        {"name": "canceled_at", "type": "TIMESTAMP", "description": "Cancellation timestamp (NULL if still active)"}
+      ]
+    },
+    {
+      "table_name": "invoices",
+      "description": "Historical billing invoices, revenue, and margins.",
+      "columns": [
+        {"name": "invoice_id", "type": "VARCHAR", "description": "Unique invoice ID (primary key, e.g. INV-000001)"},
+        {"name": "org_id", "type": "VARCHAR", "description": "Foreign key to organizations.org_id"},
+        {"name": "amount", "type": "DOUBLE", "description": "Total invoiced amount in USD"},
+        {"name": "gross_margin", "type": "DOUBLE", "description": "Gross margin amount in USD"},
+        {"name": "margin_pct", "type": "DOUBLE", "description": "Gross margin percentage (0 to 100)"},
+        {"name": "invoice_date", "type": "DATE", "description": "Date invoice was issued (YYYY-MM-DD)"},
+        {"name": "payment_status", "type": "VARCHAR", "description": "Payment outcome: 'paid', 'failed', 'refunded'"}
+      ]
+    },
+    {
+      "table_name": "support_tickets",
+      "description": "Customer support and incident reports.",
+      "columns": [
+        {"name": "ticket_id", "type": "VARCHAR", "description": "Unique ticket ID (primary key, e.g. TCK-00001)"},
+        {"name": "org_id", "type": "VARCHAR", "description": "Foreign key to organizations.org_id"},
+        {"name": "category", "type": "VARCHAR", "description": "Issue category: 'billing', 'api_latency', 'bug', 'feature_request'"},
+        {"name": "priority", "type": "VARCHAR", "description": "Severity: 'P0' (critical outage), 'P1', 'P2', 'P3'"},
+        {"name": "resolution_hrs", "type": "DOUBLE", "description": "Hours taken to resolve ticket"},
+        {"name": "created_at", "type": "TIMESTAMP", "description": "Ticket creation timestamp"}
+      ]
+    }
+  ],
+  "join_paths": [
+    "organizations.org_id = users.org_id",
+    "organizations.org_id = subscriptions.org_id",
+    "organizations.org_id = invoices.org_id",
+    "organizations.org_id = support_tickets.org_id"
+  ]
+}

@@ -1,0 +1,28 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environment & Conda
+.venv/
+env/
+venv/
+ENV/
+
+# DuckDB Database local files
+data/*.duckdb
+data/*.duckdb.wal
+
+# Environment Variables & Secrets
+.env
+
+# Logs and Traces
+*.log
+.langfuse/
+
+# IDE
+.vscode/
+.idea/
+*.swp
