@@ -14,30 +14,15 @@ load_dotenv()
 # Every provider below exposes an OpenAI-compatible /chat/completions endpoint,
 # so a single client implementation covers all of them.
 PROVIDERS = {
-    "openai": {
-        "key_env": "OPENAI_API_KEY",
-        "base_url": None,  # SDK default
-        "default_model": "gpt-4o-mini",
-    },
     "nvidia": {
         "key_env": "NVIDIA_API_KEY",
         "base_url": "https://integrate.api.nvidia.com/v1",
         "default_model": "nvidia/nemotron-3.5-bolt-e4b",
-    },
-    "groq": {
-        "key_env": "GROQ_API_KEY",
-        "base_url": "https://api.groq.com/openai/v1",
-        "default_model": "llama-3.3-70b-versatile",
-    },
-    "ollama": {
-        "key_env": None,  # local, no auth
-        "base_url": os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
-        "default_model": "llama3.1",
-    },
+    }
 }
 
 # Order tried when LLM_PROVIDER is unset or its key is missing.
-FALLBACK_ORDER = ["nvidia", "openai", "groq", "ollama"]
+FALLBACK_ORDER = ["nvidia"]
 
 PLACEHOLDERS = {"", "your-openai-api-key-here", "your-nvidia-api-key-here", "none"}
 

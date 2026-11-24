@@ -1,19 +1,4 @@
 #!/usr/bin/env python
-"""
-demo.py
-Interactive terminal demonstration of the Autonomous Data & Reporting Agent.
-
-Streams the LangGraph state machine node-by-node so each stage of the
-pipeline is visible as it executes: intent routing, schema injection,
-SQL generation, AST guardrail enforcement, DuckDB execution, statistical
-anomaly detection, and executive synthesis.
-
-Usage:
-    python demo.py                      # interactive preset menu
-    python demo.py 1                    # run preset #1 directly
-    python demo.py "your own question"  # ad-hoc business question
-    python demo.py --all                # run every preset back to back
-"""
 
 import os
 import sys
