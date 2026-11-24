@@ -8,6 +8,55 @@ from typing import Dict, Any, List
 from src.agent.state import AgentState
 from src.tools.anomaly_tools import detect_zscore_anomalies
 
+DATE_HINTS = ("date", "month", "time", "day", "week", "quarter", "year", "period")
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _numeric_column(columns, rows):
+    """
+    Index of the first column whose values are numeric.
+
+    Position is not reliable: a result such as (category, priority, count)
+    puts the metric third. Picking column 1 blindly and substituting a
+    placeholder when it is not numeric renders a chart that looks valid
+    and shows nothing real, so the column is located by inspecting values.
+    """
+    for idx in range(len(columns)):
+        vals = [r[idx] for r in rows if idx < len(r) and r[idx] is not None]
+        if vals and all(_is_number(v) for v in vals):
+            return idx
+    return None
+
+
+def _looks_like_date(value) -> bool:
+    text = str(value)
+    if len(text) < 6:
+        return False
+    head = text[:10]
+    return head.count("-") >= 2 or head.count("/") >= 2
+
+
+def _temporal_column(columns, rows):
+    """
+    Index of the column holding timestamps.
+
+    Checked by value first so a column named 'period' or 'bucket' is still
+    recognised, falling back to the column name for empty result sets.
+    """
+    for idx in range(len(columns)):
+        vals = [r[idx] for r in rows if idx < len(r) and r[idx] is not None]
+        if vals and all(_looks_like_date(v) for v in vals):
+            return idx
+    for idx, col in enumerate(columns):
+        if any(h in str(col).lower() for h in DATE_HINTS):
+            return idx
+    return None
+
+
+
 def synthesize_report(state: AgentState) -> AgentState:
     """
     Synthesizes the final output, runs anomaly checks on results, and creates a Plotly spec.
@@ -32,16 +81,25 @@ def synthesize_report(state: AgentState) -> AgentState:
     
     # 2. Check for time-series anomalies if applicable
     anomaly_summary = None
-    if row_count >= 4 and len(columns) >= 2:
-        # Check if first column looks like a date/month and second is a number
-        first_col_name = columns[0].lower()
-        if "date" in first_col_name or "month" in first_col_name or "time" in first_col_name:
-            val_col_name = columns[1]
-            data_records = [{columns[0]: r[0], val_col_name: r[1]} for r in rows if r[1] is not None]
-            anomaly_res = detect_zscore_anomalies(data_records, value_col=val_col_name, time_col=columns[0])
-            if anomaly_res["anomaly_detected"]:
-                state["anomaly_result"] = anomaly_res
-                anomaly_summary = f"Detected {anomaly_res['count']} statistical anomaly (Z-Score > 2.5). Baseline mean: {anomaly_res['baseline_mean']}."
+    time_idx = _temporal_column(columns, rows)
+    val_idx = _numeric_column(columns, rows)
+    if row_count >= 4 and time_idx is not None and val_idx is not None and time_idx != val_idx:
+        time_col_name = columns[time_idx]
+        val_col_name = columns[val_idx]
+        data_records = [
+            {time_col_name: r[time_idx], val_col_name: r[val_idx]}
+            for r in rows
+            if r[val_idx] is not None
+        ]
+        anomaly_res = detect_zscore_anomalies(
+            data_records, value_col=val_col_name, time_col=time_col_name
+        )
+        if anomaly_res["anomaly_detected"]:
+            state["anomaly_result"] = anomaly_res
+            anomaly_summary = (
+                f"Detected {anomaly_res['count']} statistical anomaly "
+                f"(Z-Score > 2.5). Baseline mean: {anomaly_res['baseline_mean']}."
+            )
 
     # 3. Build Plotly Chart Specification
     chart_spec = build_plotly_spec(columns, rows, state["user_goal"])
@@ -68,13 +126,17 @@ def synthesize_report(state: AgentState) -> AgentState:
 
     # 5. Populate Audit Trail (For FDE & Engineering verification)
     state["audit_trail"] = {
-        "status": "VERIFIED_SAFE",
+        "status": "COMPLETED",
         "sql_query": state.get("sanitized_sql"),
         "execution_latency_ms": q_result.get("latency_ms"),
         "rows_scanned": row_count,
         "guardrail_status": "AST_VALIDATION_PASSED",
         "retry_count": state.get("retry_count", 0),
-        "tables_used": state.get("relevant_tables", [])
+        "tables_used": state.get("relevant_tables", []),
+        # The guardrail proves the query was read-only and bounded. It does
+        # not check that the SQL answers the question asked, so the result
+        # is explicitly not claimed to be semantically verified.
+        "result_verification": "NOT_VALIDATED"
     }
 
     state["execution_steps"].append({
@@ -89,22 +151,35 @@ def build_plotly_spec(columns: List[str], rows: List[List[Any]], query_title: st
     if not columns or not rows:
         return {"data": [], "layout": {"title": query_title}}
 
-    # Determine chart type: time series -> line, categories -> bar
-    x_vals = [r[0] for r in rows]
-    y_vals = [r[1] if len(r) > 1 and isinstance(r[1], (int, float)) else 1 for r in rows]
-    
-    first_col = columns[0].lower()
-    is_time_series = "date" in first_col or "month" in first_col or "time" in first_col
+    val_idx = _numeric_column(columns, rows)
+    if val_idx is None:
+        # Nothing numeric to plot. Returning an empty series keeps the
+        # frontend honest rather than drawing a flat placeholder line.
+        return {
+            "data": [],
+            "layout": {"title": {"text": query_title[:60]},
+                       "annotations": [{"text": "No numeric column to plot",
+                                        "showarrow": False}]},
+        }
+
+    time_idx = _temporal_column(columns, rows)
+    label_idx = time_idx if time_idx is not None and time_idx != val_idx else None
+    if label_idx is None:
+        label_idx = next((i for i in range(len(columns)) if i != val_idx), 0)
+
+    x_vals = [r[label_idx] for r in rows]
+    y_vals = [r[val_idx] for r in rows]
+    is_time_series = time_idx is not None and time_idx == label_idx
 
     trace_type = "scatter" if is_time_series else "bar"
     trace = {
         "x": x_vals,
         "y": y_vals,
         "type": trace_type,
-        "name": columns[1] if len(columns) > 1 else columns[0],
-        "marker": {"color": "#6366F1"} # Electric Indigo
+        "name": columns[val_idx],
+        "marker": {"color": "#6366F1"}
     }
-    
+
     if is_time_series:
         trace["mode"] = "lines+markers"
         trace["line"] = {"color": "#6366F1", "width": 3}
@@ -114,8 +189,8 @@ def build_plotly_spec(columns: List[str], rows: List[List[Any]], query_title: st
         "paper_bgcolor": "#111827",
         "plot_bgcolor": "#1F2937",
         "font": {"color": "#9CA3AF", "family": "Inter, sans-serif"},
-        "xaxis": {"gridcolor": "#374151", "title": columns[0]},
-        "yaxis": {"gridcolor": "#374151", "title": columns[1] if len(columns) > 1 else "Value"},
+        "xaxis": {"gridcolor": "#374151", "title": columns[label_idx]},
+        "yaxis": {"gridcolor": "#374151", "title": columns[val_idx]},
         "margin": {"l": 50, "r": 30, "t": 50, "b": 50}
     }
 
