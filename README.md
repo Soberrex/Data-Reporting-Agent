@@ -80,7 +80,7 @@ This project implements an enterprise-grade agentic architecture for business in
    - Automatically injects `LIMIT 1000` to prevent unbounded memory consumption.
 
 3. **In-Process Columnar OLAP with DuckDB:**
-   - Leverages DuckDB for sub-20ms vectorized query execution over hundreds of thousands of records without external database servers or cloud hosting costs.
+   - Leverages DuckDB for vectorized query execution (typically 60-150ms on the seeded dataset) without external database servers or cloud hosting costs.
 
 4. **Statistical Anomaly & Outlier Engine:**
    - Integrates `scikit-learn` (Isolation Forest) and rolling Z-score statistical tests to identify temporal outliers and margin dips automatically.
@@ -156,10 +156,31 @@ python data/seed_data.py
 
 ### 4. Run Unit Tests
 
-Verify deterministic AST guardrails:
+```bash
+python tests/test_ast_guardrails.py     # AST guardrails
+python tests/test_schema_retriever.py   # table selection and join closure
+python tests/test_synthesizer.py        # chart spec and anomaly triggering
+python tests/test_api.py                # API endpoints (needs the seeded DB)
+```
+
+### 5. Run the Dashboard
 
 ```bash
-python tests/test_ast_guardrails.py
+python -m uvicorn src.api.main:app --reload
+```
+
+Open <http://127.0.0.1:8000>. Ask a question or pick a preset and the
+pipeline streams in stage by stage, with the chart, result table,
+generated SQL and audit trail filling in as the run completes. The
+guardrail probe at the bottom parses any SQL you paste and reports the
+verdict without executing it.
+
+### 6. Run the Terminal Demo
+
+```bash
+python demo.py            # interactive preset menu
+python demo.py 1          # run a preset directly
+python demo.py "..."      # ad-hoc question
 ```
 
 ---
@@ -180,8 +201,8 @@ python tests/test_ast_guardrails.py
 - [x] Phase 1: DuckDB multi-table SaaS dataset with injected anomalies & semantic schema catalog.
 - [x] Phase 2: Deterministic AST guardrails and unit test suite.
 - [x] Phase 3: LangGraph state machine with self-healing critic loop.
-- [ ] Phase 4: FastAPI service with Server-Sent Events (SSE) streaming.
-- [ ] Phase 5: Modern web dashboard with interactive Plotly visualizations.
+- [x] Phase 4: FastAPI service with Server-Sent Events (SSE) streaming.
+- [x] Phase 5: Web dashboard with interactive Plotly visualizations and live pipeline tracing.
 - [ ] Phase 6: Model Context Protocol (MCP) server integration for Claude Desktop / Cursor.
 - [ ] Phase 7: Automated 50-query golden evaluation harness (Langfuse tracking).
 

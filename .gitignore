@@ -26,3 +26,6 @@ data/*.duckdb.wal
 .vscode/
 .idea/
 *.swp
+
+# Playwright MCP scratch output
+.playwright-mcp/

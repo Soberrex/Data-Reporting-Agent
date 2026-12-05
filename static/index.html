@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data &amp; Reporting Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wordmark">
+    <span class="wordmark-glyph" aria-hidden="true"></span>
+    <h1>Reporting Agent</h1>
+  </div>
+  <dl class="runtime" id="runtime">
+    <div><dt>Engine</dt><dd id="meta-engine">DuckDB</dd></div>
+    <div><dt>Model</dt><dd id="meta-model">&mdash;</dd></div>
+  </dl>
+</header>
+
+<main>
+  <section class="ask" aria-label="Ask a question">
+    <form id="ask-form">
+      <label class="field">
+        <span class="field-label">Business question</span>
+        <input id="question" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Why did European margins drop in August?">
+      </label>
+      <button type="submit" id="run">Ask</button>
+    </form>
+    <div class="presets" id="presets" aria-label="Example questions"></div>
+  </section>
+
+  <div class="workspace">
+
+    <section class="rail-panel" aria-label="Pipeline">
+      <h2 class="panel-title">Pipeline</h2>
+      <ol class="rail" id="rail" aria-live="polite"></ol>
+      <p class="rail-idle" id="rail-idle">Ask a question to trace the run.</p>
+    </section>
+
+    <section class="results" aria-label="Results">
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab is-active" data-panel="chart" aria-selected="true">Chart</button>
+        <button role="tab" class="tab" data-panel="table" aria-selected="false">Data</button>
+        <button role="tab" class="tab" data-panel="sql" aria-selected="false">SQL</button>
+        <button role="tab" class="tab" data-panel="audit" aria-selected="false">Audit</button>
+      </div>
+
+      <div class="panel is-active" id="panel-chart" role="tabpanel">
+        <div id="chart"></div>
+        <p class="placeholder" id="chart-empty">No run yet.</p>
+      </div>
+
+      <div class="panel" id="panel-table" role="tabpanel">
+        <div class="scroller"><table id="table"></table></div>
+      </div>
+
+      <div class="panel" id="panel-sql" role="tabpanel">
+        <pre class="code" id="sql">&mdash;</pre>
+      </div>
+
+      <div class="panel" id="panel-audit" role="tabpanel">
+        <dl class="audit" id="audit"></dl>
+      </div>
+
+      <div class="briefing" id="briefing" hidden></div>
+    </section>
+  </div>
+
+  <section class="probe" aria-label="Guardrail probe">
+    <div class="probe-head">
+      <h2 class="panel-title">Guardrail probe</h2>
+      <p>Paste any SQL. It is parsed and judged by the AST validator and never run against the database.</p>
+    </div>
+    <form id="probe-form">
+      <label class="field">
+        <span class="field-label">SQL</span>
+        <input id="probe-sql" type="text" autocomplete="off" spellcheck="false"
+               value="DROP TABLE invoices">
+      </label>
+      <button type="submit" id="probe-run">Check</button>
+    </form>
+    <div class="verdicts" id="verdicts"></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
